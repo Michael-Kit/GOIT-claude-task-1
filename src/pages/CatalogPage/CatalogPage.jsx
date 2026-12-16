@@ -1,17 +1,37 @@
 import { useEffect, useState } from 'react';
-import { fetchShows } from '../../api/tvmaze.js';
+import { fetchShows, searchShows } from '../../api/tvmaze.js';
+import useDebouncedValue from '../../hooks/useDebouncedValue.js';
 import ShowList from '../../components/ShowList/ShowList.jsx';
 import Loader from '../../components/Loader/Loader.jsx';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage.jsx';
 import LoadMoreButton from '../../components/LoadMoreButton/LoadMoreButton.jsx';
+import SearchBar from '../../components/SearchBar/SearchBar.jsx';
 import styles from './CatalogPage.module.css';
 
 const PAGE_SIZE = 20;
+const SEARCH_DELAY_MS = 400;
+const EMPTY_SEARCH = { query: '', status: 'success', shows: [] };
 
 export default function CatalogPage() {
   const [status, setStatus] = useState('loading');
   const [shows, setShows] = useState([]);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  const [query, setQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query, SEARCH_DELAY_MS);
+  const trimmedQuery = query.trim();
+  // An empty field shows the catalog at once, without waiting for the debounce.
+  const isSearching = trimmedQuery !== '';
+  // The query to search for: empty while the user is still typing.
+  const settledQuery = debouncedQuery.trim() === trimmedQuery ? trimmedQuery : '';
+  // Result of the last finished search; it is stale while its query differs from settledQuery.
+  const [search, setSearch] = useState(EMPTY_SEARCH);
+
+  const handleQueryChange = (value) => {
+    setQuery(value);
+    // Drop the old result, so that the same query typed again shows the loader, not a stale result.
+    if (value.trim() === '') setSearch(EMPTY_SEARCH);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -29,6 +49,26 @@ export default function CatalogPage() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (settledQuery === '') return;
+
+    const controller = new AbortController();
+
+    searchShows(settledQuery, controller.signal)
+      .then((data) => {
+        setSearch({ query: settledQuery, status: 'success', shows: data });
+      })
+      .catch((error) => {
+        if (error.name === 'AbortError') return;
+        setSearch({ query: settledQuery, status: 'error', shows: [] });
+      });
+
+    return () => controller.abort();
+  }, [settledQuery]);
+
+  const searchStatus =
+    settledQuery !== '' && search.query === settledQuery ? search.status : 'loading';
+
   return (
     <div className={styles.page}>
       <header className={styles.header}>
@@ -36,21 +76,40 @@ export default function CatalogPage() {
       </header>
 
       <main className={styles.main}>
-        {status === 'loading' && <Loader />}
-        {status === 'error' && <ErrorMessage />}
-        {status === 'success' &&
-          (shows.length > 0 ? (
-            <>
-              <ShowList shows={shows.slice(0, visibleCount)} />
-              {visibleCount < shows.length && (
-                <LoadMoreButton
-                  onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-                />
-              )}
-            </>
-          ) : (
-            <p className={styles.empty}>Серіалів не знайдено</p>
-          ))}
+        <SearchBar value={query} onChange={handleQueryChange} />
+
+        {!isSearching ? (
+          <>
+            {status === 'loading' && <Loader />}
+            {status === 'error' && <ErrorMessage />}
+            {status === 'success' &&
+              (shows.length > 0 ? (
+                <>
+                  <ShowList shows={shows.slice(0, visibleCount)} />
+                  {visibleCount < shows.length && (
+                    <LoadMoreButton
+                      onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+                    />
+                  )}
+                </>
+              ) : (
+                <p className={styles.empty}>Серіалів не знайдено</p>
+              ))}
+          </>
+        ) : (
+          <>
+            {searchStatus === 'loading' && <Loader />}
+            {searchStatus === 'error' && <ErrorMessage />}
+            {searchStatus === 'success' &&
+              (search.shows.length > 0 ? (
+                <ShowList shows={search.shows} />
+              ) : (
+                <p className={styles.empty} role="status">
+                  Нічого не знайдено
+                </p>
+              ))}
+          </>
+        )}
       </main>
 
       <footer className={styles.footer}>
