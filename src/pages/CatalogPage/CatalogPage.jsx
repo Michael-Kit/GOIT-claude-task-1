@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { fetchShows, searchShows } from '../../api/tvmaze.js';
 import useDebouncedValue from '../../hooks/useDebouncedValue.js';
+import useTheme from '../../hooks/useTheme.js';
 import ShowList from '../../components/ShowList/ShowList.jsx';
 import Loader from '../../components/Loader/Loader.jsx';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage.jsx';
 import LoadMoreButton from '../../components/LoadMoreButton/LoadMoreButton.jsx';
 import SearchBar from '../../components/SearchBar/SearchBar.jsx';
+import ThemeToggle from '../../components/ThemeToggle/ThemeToggle.jsx';
 import styles from './CatalogPage.module.css';
 
 const PAGE_SIZE = 20;
@@ -13,6 +15,7 @@ const SEARCH_DELAY_MS = 400;
 const EMPTY_SEARCH = { query: '', status: 'success', shows: [] };
 
 export default function CatalogPage() {
+  const [theme, toggleTheme] = useTheme();
   const [status, setStatus] = useState('loading');
   const [shows, setShows] = useState([]);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -73,6 +76,9 @@ export default function CatalogPage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <h1 className={styles.title}>Каталог серіалів</h1>
+        <div className={styles.headerActions}>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        </div>
       </header>
 
       <main className={styles.main}>

@@ -2,9 +2,9 @@
   max-width: 480px;
   margin: 48px auto;
   padding: 16px;
-  border: 1px solid #f5c2c7;
+  border: 1px solid var(--color-error-border);
   border-radius: 8px;
-  background: #f8d7da;
-  color: #842029;
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
   text-align: center;
 }
