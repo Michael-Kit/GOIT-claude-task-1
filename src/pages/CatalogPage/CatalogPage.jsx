@@ -8,6 +8,7 @@ import ErrorMessage from '../../components/ErrorMessage/ErrorMessage.jsx';
 import LoadMoreButton from '../../components/LoadMoreButton/LoadMoreButton.jsx';
 import SearchBar from '../../components/SearchBar/SearchBar.jsx';
 import ThemeToggle from '../../components/ThemeToggle/ThemeToggle.jsx';
+import ShowModal from '../../components/ShowModal/ShowModal.jsx';
 import styles from './CatalogPage.module.css';
 
 const PAGE_SIZE = 20;
@@ -19,6 +20,7 @@ export default function CatalogPage() {
   const [status, setStatus] = useState('loading');
   const [shows, setShows] = useState([]);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [selectedShow, setSelectedShow] = useState(null);
 
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, SEARCH_DELAY_MS);
@@ -91,7 +93,10 @@ export default function CatalogPage() {
             {status === 'success' &&
               (shows.length > 0 ? (
                 <>
-                  <ShowList shows={shows.slice(0, visibleCount)} />
+                  <ShowList
+                    shows={shows.slice(0, visibleCount)}
+                    onSelect={setSelectedShow}
+                  />
                   {visibleCount < shows.length && (
                     <LoadMoreButton
                       onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
@@ -108,7 +113,7 @@ export default function CatalogPage() {
             {searchStatus === 'error' && <ErrorMessage />}
             {searchStatus === 'success' &&
               (search.shows.length > 0 ? (
-                <ShowList shows={search.shows} />
+                <ShowList shows={search.shows} onSelect={setSelectedShow} />
               ) : (
                 <p className={styles.empty} role="status">
                   Нічого не знайдено
@@ -117,6 +122,10 @@ export default function CatalogPage() {
           </>
         )}
       </main>
+
+      {selectedShow && (
+        <ShowModal show={selectedShow} onClose={() => setSelectedShow(null)} />
+      )}
 
       <footer className={styles.footer}>
         Дані:{' '}
