@@ -33,6 +33,7 @@ function getDetails(show) {
 
 export default function ShowModal({ show, onClose }) {
   const dialogRef = useRef(null);
+  const titleRef = useRef(null);
   const pressedOnBackdropRef = useRef(false);
   const titleId = useId();
   const details = getDetails(show);
@@ -40,20 +41,36 @@ export default function ShowModal({ show, onClose }) {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog.open) dialog.showModal();
+    // showModal() focuses the first link, which can scroll the dialog down past the poster and title.
+    // Focus the title instead and show the dialog from the top.
+    titleRef.current.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
   }, []);
 
   // Close the native dialog first, so the browser returns focus to the card that opened it.
   // Its "close" event then calls onClose (Escape takes the same path).
   const close = () => dialogRef.current.close();
 
-  // The dialog has no padding and its content fills it, so a press on the dialog itself is a press on the backdrop.
+  // A press on the backdrop has the dialog as its target, but so does a press on the dialog's
+  // border or scrollbar, so check that the pointer is outside the dialog box.
+  const isOutsideDialog = (event) => {
+    const rect = dialogRef.current.getBoundingClientRect();
+    return (
+      event.target === event.currentTarget &&
+      (event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom)
+    );
+  };
+
   const handleMouseDown = (event) => {
-    pressedOnBackdropRef.current = event.target === event.currentTarget;
+    pressedOnBackdropRef.current = isOutsideDialog(event);
   };
 
   // Close only when the press also started on the backdrop: a text selection that ends there must not close it.
   const handleClick = (event) => {
-    if (pressedOnBackdropRef.current && event.target === event.currentTarget) close();
+    if (pressedOnBackdropRef.current && isOutsideDialog(event)) close();
     pressedOnBackdropRef.current = false;
   };
 
@@ -74,7 +91,7 @@ export default function ShowModal({ show, onClose }) {
         )}
 
         <div className={styles.info}>
-          <h2 id={titleId} className={styles.name}>
+          <h2 id={titleId} ref={titleRef} className={styles.name} tabIndex={-1}>
             {show.name}
           </h2>
 

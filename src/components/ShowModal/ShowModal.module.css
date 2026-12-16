@@ -68,6 +68,11 @@
   line-height: 1.3;
 }
 
+/* The title gets focus only from the script when the dialog opens; it is not a control */
+.name:focus {
+  outline: none;
+}
+
 .details {
   margin: 0 0 12px;
 }
